@@ -129,6 +129,7 @@ The worker now logs `photo N / total` and waits 3 seconds between successful Fli
 ---
 
 - Welcome e-mail template = e-mail confirmation message (subject « — confirmez votre adresse e-mail », CTA « Confirmer mon adresse e-mail », 7-day notice). `emailManager.ensureDefaults` migrates the stock system template once; admin-edited bodies are left untouched.
+- Duplicate detection tightened: a copy = same filename + exact byte size (`sourceSize`, else R2 `r2Bytes`, + `takenAt`). Name + dimensions alone wrongly matched distinct player-named photos ("Louis HUA.jpg" ×18, same camera size); dimension fallback removed from dedupe, upload skip and queue pre-check. Prod: album « Pro A Messieurs 30/09/26 » 484 → 474 (10 true copies to trash).
 
 ## Known Limitations
 
