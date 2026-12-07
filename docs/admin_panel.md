@@ -40,7 +40,8 @@
 - `hasPrivateOriginal(p)` — true when `flickrWatermarkId` set (original is in private Flickr album)
 - Sidebar tab `Corbeille` loads `GET /api/admin/photos?downloadType=trash` while reusing the Photos grid/list.
 - Delete actions move photos into the 7-day trash, set them private, and hide them from the public site.
-- Trash mode swaps the bulk toolbar to `Restaurer` for selected photos and `Restaurer tout` for the full trash.
+- Trash mode offers `Restaurer` or `Supprimer définitivement` for selected photos, plus `Restaurer tout` for the full trash. Permanent deletion requires confirmation.
+- Upload duplicate checks ignore trashed photos, so a re-import is allowed while the old photo remains in trash.
 - Restore rechecks the destination album type; a photo restored into a now-private album remains `downloadType: private` and cannot be republished accidentally.
 - Private album share copies only `https://ms-comm.github.io/photos.html?private=1`; the access code is not embedded in the URL and is given separately.
 - **Named access (`#album-access-fields`)**: for a **saved** album of a private type, the album modal lists the people who may open it without the code. Add by e-mail (`#album-access-email` + `#album-access-add`), revoke from `#album-access-list`. `toggleAccessFields()` hides the block for a new or non-private album; `openEditAlbum` clears then reloads through `loadAlbumAccess()`, and `togglePrivateFields` re-evaluates it on every type change. The grant is keyed by normalised e-mail, so granting to someone who has no account yet is valid — the album appears in their « Mon espace → Mes albums partagés » as soon as they sign up with that address. Backing store: `db/album-grants.json` (see [server.md](server.md)).

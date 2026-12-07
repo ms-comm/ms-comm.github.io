@@ -612,6 +612,34 @@
     });
   }
 
+  /* Le serveur revoque les anciens jetons apres un changement de mot de
+     passe et renvoie le nouveau : il remplace celui qui est stocke. */
+  function setAccountToken(token) {
+    if (!token) return;
+    state.accountToken = token;
+    try { localStorage.setItem('mscomm_account_token', token); } catch (_) {}
+  }
+
+  /* ── Verification de l'adresse e-mail ─────────────────────────────────
+     Lien recu par e-mail : compte.html?verify=<token>. */
+  async function verifyEmail(token) {
+    const r = await api('/api/account/verify-email', { method: 'POST', body: { token } });
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('verify');
+      window.history.replaceState({}, '', url.href);
+    } catch (_) {}
+    toast(r.ok
+      ? (r.data.message || 'Adresse e-mail confirmée.')
+      : (r.data.error || 'Lien de confirmation invalide ou expiré.'));
+    if (r.ok) await refresh().catch(() => {});
+    return r;
+  }
+
+  async function resendVerification() {
+    return api('/api/account/resend-verification', { method: 'POST' });
+  }
+
   /* ── Boot ────────────────────────────────────────────────────────────── */
 
   function boot() {
@@ -626,6 +654,10 @@
         openDialog({ mode: 'reset', eyebrow: 'Sécurité du compte' });
       }
     } catch (_) { /* malformed URL: normal sign-in remains available */ }
+    try {
+      const verify = new URL(window.location.href).searchParams.get('verify');
+      if (verify) verifyEmail(verify).catch(() => {});
+    } catch (_) {}
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
@@ -638,6 +670,7 @@
     isSignedIn: () => !!state.account,
     refresh, requireAccount, openDialog, logout,
     signDownloadUrl, downloadTicket, request,
+    setAccountToken, verifyEmail, resendVerification,
     loadFavorites, isFavorite, toggleFavorite,
     logEvent, toast,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },

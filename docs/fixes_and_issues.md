@@ -7,6 +7,51 @@
 
 ## Applied Fixes
 
+### [FIXED] 2026-12-07 — Backend audit (security, data paths, stability)
+- **Purchase token**: `downloadGate` only accepts `?token=` if it belongs to an order for that photo (`db.validateDownloadToken`). Before, any `?token=x` skipped the account requirement on every download route (album ZIP included).
+- **Orders**: `GET /api/orders/:id` requires `?token=<orderDownloadToken>` or the owning account; orders take the account from session OR `Bearer` token.
+- **Email verification**: new accounts start `emailVerified:false`; past orders and album grants addressed to that email attach only after `POST /api/account/verify-email` (link in the welcome email, `compte.html?verify=`), or after a password reset. `POST /api/account/resend-verification`. Legacy accounts (no flag) count as verified.
+- **Token revocation**: account bearer tokens carry `tokenVersion`; password change/reset bumps it. `change-password` returns a fresh `accountToken`.
+- **Album codes**: CSPRNG, 8 chars, no ambiguous characters (was `Math.random`, 6 chars). Code verification rate-limited (30 / 15 min / IP).
+- **Worker token** (`syncApiToken`): may not call faces `reset/*`, `sync-token/*`, `scan-jobs/purge`, `DELETE persons/:id`, `photos/bulk-rename` (admin session only).
+- **Payment debug mode**: in production only honoured for an admin session (or `PAYMENT_DEBUG_PUBLIC=1`).
+- **Promo codes**: were read/written at `<app>/db/promo-codes.json`, a folder absent from the production image → creating a code failed, validation always missed. Now `DATA_DIR/db` via `db.getPromoCodes/savePromoCodes`.
+- **Storage paths**: `imageProcessor` + `adminPhotos` use `DATA_DIR/storage` (was `<app>/storage`, not on the volume; workerApi already read previews from `DATA_DIR`).
+- **Album delete**: single `photos.json` rewrite + background cleanup of local files, **R2 levels** (were orphaned) and Flickr.
+- **ZIP jobs**: same album policy as public routes (paid → 403, `downloadAllEnabled:false` → 403) for non-admins.
+- **Tracking/analytics IPs**: stored as salted HMAC token (`ip_…`, `runtimeSecrets.hashIp`; salt = `ANALYTICS_IP_SALT` or derived from `SESSION_SECRET`). `req.ip` used (trust proxy) instead of the spoofable first `X-Forwarded-For`. Existing raw IPs in prod files are not rewritten.
+- **Granted albums** (`/api/account/albums*`): hide half-uploaded R2 rows like the public gallery.
+- **Docker**: Node 22 (AWS SDK drops Node 20 in Jan 2027), `--expose-gc --max-old-space-size=384`; `.dockerignore` excludes `db/ storage/ sessions/ test/ docs/`.
+- `send-email` default `siteUrl` = `SITE_URL/photos.html` (was `localhost:8080`).
+- Prod observation 2026-12-07: 3-min health-check failure at 22:18 UTC without restart → event loop blocked. Likely cause: `track-events.json` (25 MB) rewritten per tracking batch; the pending NDJSON journal change in `services/tracking.js` removes this rewrite once deployed.
+
+### [FIXED] 2026-12-07 — Frontend audit (private albums, downloads, account, checkout)
+**Issues → fixes**:
+- `?album=<id>` could open a private album card without code; private albums showed share buttons → `isPrivateAlbumType()` (`private`, `private-watermark`, `private-nocode`) routes to the code modal; share hidden on cards, album bar and lightbox.
+- `downloadPhotoWatermarked` lost `wm=1` after the copyright modal (and on the sign-in replay) → watermark always forced.
+- Granted albums (Mon espace) fell back to the public download path → `_albumGranted` uses the private path with the account ticket.
+- Album purchases without a token got a fake `album:<id>` token (rejected by the server) → removed.
+- `compte.html` stayed on the signed-out view after login → full repaint on session change; e-mail confirmation (`?verify=`, banner + resend); new `accountToken` kept after password change.
+- Checkout did not send the account → `Authorization: Bearer` on `create-payment-intent`, `/api/orders`, `/confirm`; Stripe mounts when the e-mail is prefilled.
+- Dead `fflate` ZIP code, duplicate `updateAlbumSelectionUI`, and an obsolete test removed; asset `?v=` unified (`20261207a`); Atelier counter showed the variant label instead of `n / total`.
+- Tests resolve the backend via `tests/_backend-path.js` (was hard-coded `../photo-server`).
+**Deployed**: GitHub Pages on push; backend contract changes need `fly deploy`.
+
+### [FIXED] 2026-12-07 — Album imports duplicated (220 imported → ~600 shown)
+**Symptoms**: An album showed far more photos than were imported.
+**Root causes**:
+1. Admin `GET /api/admin/albums` counted trashed photos (trash keeps `albumId` for restore), so deleting then re-importing inflated the count.
+2. The R2 direct upload never checked the album for the same file: re-dropping a folder, a second tab or a restored IndexedDB queue each produced new UUIDs. `check-duplicates` only warned on names from the last 3 days, across all albums.
+**Fix**:
+- Album count/cover ignore `deletedAt` photos.
+- `prepare-levels` returns `{duplicate:true}` when the album already holds the same name + byte size (no browser processing, no R2 traffic). `finalize-levels` re-checks atomically inside `db.mutate` (name + size, or name + dimensions for legacy rows), removes the orphan R2 objects and returns the existing photo. New rows store `sourceSize`.
+- Upload UI shows `↷ Déjà dans l'album (ignorée)` and counts skipped duplicates.
+- `check-duplicates` is per target album, name + size, no 3-day limit; re-runs on album change.
+- `POST /api/admin/photos/dedupe {albumId, apply}` + album detail button “Nettoyer les doublons”: keeps the oldest finalized copy, moves the others to trash (restorable 7 days).
+- `DELETE /api/admin/photos/trash` + “Vider la corbeille” button; “Tout sélectionner” in the bulk bar; per-photo trash actions are Restore / Delete permanently.
+- Per-photo action buttons unified (`photoActionsHTML`, same `.action-btn` in grid and list).
+**Deployed**: requires `fly deploy`.
+
 ### [FIXED] Async album ZIP — CloudFront 502 loop with Axios User-Agent
 **Symptom**: A 302-photo job repeatedly failed on the same photo with `502`, reset its attempt counter, and restarted forever when the browser polled status.
 
@@ -82,6 +127,8 @@ The worker now logs `photo N / total` and waits 3 seconds between successful Fli
 - Proactive cooldown before watermark: reads `usage_usec` in existing cgroup monitor (zero overhead), waits up to 6s if CPU > 5% before starting sharp.
 
 ---
+
+- Welcome e-mail template = e-mail confirmation message (subject « — confirmez votre adresse e-mail », CTA « Confirmer mon adresse e-mail », 7-day notice). `emailManager.ensureDefaults` migrates the stock system template once; admin-edited bodies are left untouched.
 
 ## Known Limitations
 

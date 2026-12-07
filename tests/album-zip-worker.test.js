@@ -4,8 +4,8 @@ const os = require('os');
 const path = require('path');
 const { Readable } = require('stream');
 
-const { createAlbumZipJobs } = require('../photo-server/services/albumZipJobs');
-const { createAlbumZipWorker } = require('../photo-server/services/albumZipWorker');
+const { createAlbumZipJobs } = require(require('./_backend-path').backend('services/albumZipJobs'));
+const { createAlbumZipWorker } = require(require('./_backend-path').backend('services/albumZipWorker'));
 
 async function main() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'album-zip-worker-'));

@@ -1,7 +1,7 @@
 const assert = require('assert');
 const { Readable } = require('stream');
 
-const { createFlickrZipDownloader, FLICKR_BROWSER_USER_AGENT } = require('../photo-server/services/flickrZipDownloader');
+const { createFlickrZipDownloader, FLICKR_BROWSER_USER_AGENT } = require(require('./_backend-path').backend('services/flickrZipDownloader'));
 
 async function main() {
   const sourceCalls = [];

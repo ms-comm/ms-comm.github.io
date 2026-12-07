@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 const { PassThrough } = require('stream');
 
-const { createZipArchive } = require('../photo-server/services/zipArchive');
+const { createZipArchive } = require(require('./_backend-path').backend('services/zipArchive'));
 
 async function main() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zip-archive-'));

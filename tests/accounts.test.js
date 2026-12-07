@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path'),os=require('os'),cp=require('child_p
 const TMP=fs.mkdtempSync(path.join(os.tmpdir(),'mscomm-acct-'));
 fs.mkdirSync(path.join(TMP,'db'),{recursive:true});
 fs.mkdirSync(path.join(TMP,'storage/originals'),{recursive:true});
-const SERVER=path.join(__dirname,'..','photo-server');
+const SERVER=require('./_backend-path').BACKEND_DIR;
 
 /* Seed: one free photo in a public album, and one past order made with the
    same email the test account will register with. */
@@ -76,10 +76,25 @@ async function req(method,url,{body,cookies}={}){
   r=await req('POST','/api/account/register',{cookies:client,body:{email:'lois@example.com',password:'motdepasse123',firstName:'Lois',lastName:'ADAM'}});
   check('register 201', r.status===201, r.status+' '+JSON.stringify(r.data));
   check('no passwordHash leaked', r.data && r.data.account && r.data.account.passwordHash===undefined);
-  check('past order attached', r.data && r.data.counts && r.data.counts.orders===1, JSON.stringify(r.data&&r.data.counts));
-  check('total spent computed', r.data && r.data.counts.totalSpent===42.5, JSON.stringify(r.data&&r.data.counts));
+  /* An unverified address must not pull in orders placed with that email. */
+  check('unverified: past order NOT attached', r.data && r.data.counts && r.data.counts.orders===0, JSON.stringify(r.data&&r.data.counts));
+  check('profile says emailVerified=false', r.data && r.data.account && r.data.account.emailVerified===false);
   const ticket=r.data && r.data.dlTicket;
   check('download ticket issued', typeof ticket==='string' && ticket.length>20);
+  const accountId=r.data && r.data.account && r.data.account.id;
+  /* SMTP is off in tests: plant a verification token as the email would. */
+  const rawVerify='test-verify-token-'+Date.now();
+  const verifyFile=path.join(TMP,'db','email-verifications.json');
+  fs.writeFileSync(verifyFile, JSON.stringify([{id:'v1',accountId,tokenHash:require('crypto').createHash('sha256').update(rawVerify).digest('hex'),createdAt:new Date().toISOString(),expiresAt:Date.now()+3600e3,usedAt:null}]));
+  r=await req('POST','/api/account/verify-email',{body:{token:'wrong'}});
+  check('bad verify token 400', r.status===400, r.status);
+  r=await req('POST','/api/account/verify-email',{body:{token:rawVerify}});
+  check('verify email 200', r.status===200, r.status+' '+JSON.stringify(r.data));
+  r=await req('POST','/api/account/verify-email',{body:{token:rawVerify}});
+  check('verify token single-use', r.status===400, r.status);
+  r=await req('GET','/api/account/me',{cookies:client});
+  check('past order attached after verification', r.data && r.data.counts && r.data.counts.orders===1, JSON.stringify(r.data&&r.data.counts));
+  check('total spent computed', r.data && r.data.counts && r.data.counts.totalSpent===42.5, JSON.stringify(r.data&&r.data.counts));
   const orders=JSON.parse(fs.readFileSync(path.join(TMP,'db','orders.json'),'utf8'));
   check('orders.json carries accountId', !!orders[0].accountId);
 
@@ -98,6 +113,12 @@ async function req(method,url,{body,cookies}={}){
   check('ticket download not 401 (no cookie)', r.status!==401, r.status);
   r=await req('GET','/api/public/photos/'+PHOTO_ID+'/download?resolution=original&dlTicket=forged.signature');
   check('forged ticket 401', r.status===401, r.status);
+
+  console.log('\n6b. A made-up ?token= no longer bypasses the account gate');
+  r=await req('GET','/api/public/photos/'+PHOTO_ID+'/download?resolution=original&token=anything');
+  check('forged purchase token 401', r.status===401, r.status);
+  r=await req('POST','/api/public/albums/alb-1/download?token=anything',{body:{mode:'watermark'}});
+  check('token does not open album ZIP 401', r.status===401, r.status);
 
   console.log('\n7. Purchase token still works without any account');
   r=await req('GET','/api/orders/ord-1/download-urls?token=otok-1');

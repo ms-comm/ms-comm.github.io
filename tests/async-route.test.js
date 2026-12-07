@@ -1,6 +1,6 @@
 const assert = require('assert');
 
-const { asyncRoute } = require('../photo-server/services/asyncRoute');
+const { asyncRoute } = require(require('./_backend-path').backend('services/asyncRoute'));
 
 async function captureNext(handler) {
   return new Promise(resolve => handler({}, {}, resolve));

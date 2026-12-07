@@ -26,7 +26,7 @@
 | Max source dimensions | 8000 × 12000 px |
 | Typical source format | JPEG (camera output) |
 | Watermark copy output | 3840px max (longest side), JPEG q82, no EXIF |
-| Admin preview | Pas de fichier local — `flickrWatermarkUrl` sert de thumbnail dans le panel |
+| Admin preview | R2 `display` filigrané si disponible; sinon `flickrWatermarkUrl`, puis `/storage/previews/<id>.jpg`. Ne jamais exposer le master/original en aperçu. |
 | Original on Flickr | Full resolution, private album `__MSCOMM_ORIGINALS__` |
 | Watermark copy on Flickr | Public, used for gallery display |
 

@@ -107,6 +107,7 @@ Without it the level stays lazy, `download-urls` cannot presign, and the manifes
 - Trash/private visibility sync hides both original and watermark Flickr copies when available.
 - `GET /api/admin/photos?downloadType=trash` lists only trashed photos; normal photo lists exclude `deletedAt`.
 - `POST /api/admin/photos/bulk/restore` restores selected ids or `{ all: true }`.
+- `DELETE /api/admin/photos/bulk` with `{ ids, permanent: true }` permanently removes only selected trashed photos; local, R2, and Flickr cleanup follows the existing best-effort purge path.
 - A startup/daily purge permanently removes trashed photos older than 7 days from JSON/local files/Flickr best-effort.
 
 ### adminPhotos.js - Private Album Enforcement
@@ -118,6 +119,13 @@ Without it the level stays lazy, `download-urls` cannot presign, and the manifes
 - `POST /api/admin/photos/bulk/repair-previews` repairs selected-photo thumbnails without reupload: refresh `flickrWatermarkUrl` from Flickr and regenerate `/storage/previews/:id.jpg` from the Flickr watermark/original source when missing.
 - `POST /api/admin/photos/bulk/create-watermark` repairs old imports that have `flickrOriginalId` but no `flickrWatermarkId`: download original, generate watermark, upload the watermark copy, store the Flickr metadata, then run the same visibility sync.
 - `GET/POST /api/admin/photos/upload-history` stores and lists upload batch history in `db/upload-history.json`.
+
+### Direct R2 imports
+
+With R2 credentials configured, the admin browser encodes `master`, `display`
+and `wm` locally, uploads final levels directly to R2, then sends only metadata
+to Fly. No raw `incoming/` staging queue or server image worker remains.
+Configure bucket CORS as described in `backend/R2_DIRECT_UPLOAD.md`.
 
 ### adminOverview.js / adminClients.js - Dashboard aggregation
 
@@ -153,7 +161,7 @@ Without it the level stays lazy, `download-urls` cannot presign, and the manifes
   - `engagement` — `daysSinceSignup`, `daysSinceActivity`, `firstOrderAt`, `lastOrderAt`, `avgOrderValue`, and
     `activityByDay` which is **always 30 points including empty days**: a variable-length series would misrepresent
     the time axis, and a gap is itself information.
-  - `orders[]` with photo thumbnails, `favorites[]`, `downloads[]`, `creations[]`.
+  - `orders[]` with photo thumbnails, `favorites[]`, `downloads[]`, `creations[]`. Thumbnail URLs prefer the public, watermarked R2 `display` object when R2 is enabled, then `flickrWatermarkUrl`, then the legacy `/storage/previews/<id>.jpg` path; never return the master/original as a preview.
   - `topAlbums[]` keeps `purchased` and `viewed` in **separate fields**: a browse must never be presented as a
     purchase. Sorted by purchases first, then views.
   - `timeline[]` merges the journal, the orders and a synthesised `signup` entry, newest first, capped at 60. Each
@@ -332,7 +340,7 @@ The official account export is read **only for photos that carry `flickrWatermar
 | `favorites.json` | `accountId`, `photoId`, `createdAt` |
 | `album-grants.json` | `id`, `albumId`, `email`, `emailNormalized`, `accountId` (null until signup), `createdAt`. Named access to a private album, granted from the admin album modal |
 | `client-events.json` | `accountId`, `type` (login/photo_view/album_view/favorite_add/favorite_remove/download), `photoId`, `albumId`, `ts`. Capped at 20000 entries / 365 days |
-| `track-events.json` | Visitor journal: `id`, `ts`, `vid`, `sid`, `accountId`, `type`, `path`, `page`, `photoId`, `albumId`, `meta`, `ip`, `ua`, `lang`, `ref`, `tz`, `screen`, `device{type,os,browser}`. Capped at 60000 entries / 180 days |
+| `track-events.json` + `track-events-YYYY-MM-DD.ndjson` | Legacy event snapshot plus append-only daily visitor journals. Aggregated reads cap results at 60000 entries / 180 days. |
 | `track-sessions.json` | One row per `sid`: `vid`, `accountId`, `startAt`, `lastAt`, `endAt`, `activeMs`, `durationMs`, counters, `pages[]`, `landing`, `exit`, `refHost`, `ip`, `device` |
 | `visitors.json` | One row per `vid`: `accountId`, `firstSeenAt`, `lastSeenAt`, `lastIp`, `ips[≤5]`, `device`, `lang`, `tz`, `screen`, `sessions`, `totalDurationMs`, `lastSessionDurationMs`, counters, `lastPath` |
 | `promo-codes.json` | `code`, `discountType` (fixed/percent), `discountValue`, `maxUses`, `uses`, `active` |

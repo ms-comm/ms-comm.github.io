@@ -23,13 +23,17 @@
   <link rel="apple-touch-icon" href="assets/data/logo_white-removebg.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/style.css?v=20260923a" />
-  <link rel="stylesheet" href="assets/css/account.css?v=20260923a" />
-  <script src="assets/js/main.js?v=20260923a" defer></script>
-  <script src="assets/js/i18n.js?v=20260923a" defer></script>
-  <script src="assets/js/account.js?v=20260923a" defer></script>
-  <script src="assets/js/track.js" defer></script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261207a" />
+  <link rel="stylesheet" href="assets/css/account.css?v=20261207a" />
+  <script src="assets/js/main.js?v=20261207a" defer></script>
+  <script src="assets/js/i18n.js?v=20261207a" defer></script>
+  <script src="assets/js/account.js?v=20261207a" defer></script>
+  <script src="assets/js/track.js?v=20261207a" defer></script>
   <style>
+    .verify-banner { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:space-between; margin:0 0 18px; padding:12px 16px; border:1px solid rgba(198,155,0,.35); border-radius:10px; background:rgba(198,155,0,.07); font-size:.9rem; }
+    .verify-banner[hidden] { display:none; }
+    .verify-banner button { background:transparent; color:inherit; border:1px solid rgba(255,255,255,.25); border-radius:999px; padding:6px 14px; cursor:pointer; font:inherit; }
+    .verify-banner button:disabled { opacity:.5; cursor:default; }
     /* Page-local layout only. Everything visual reuses the site tokens. */
     .space-wrap { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
     .space-head { padding: 40px 0 26px; border-bottom: 1px solid var(--stroke); }
@@ -140,6 +144,10 @@
 
       <!-- Signed in -->
       <section id="space-in" hidden>
+        <div class="verify-banner" id="verify-banner" role="status" hidden>
+          <span>Confirmez votre adresse e-mail pour retrouver vos commandes et albums partagés.</span>
+          <button type="button" id="verify-resend">Renvoyer l’e-mail</button>
+        </div>
         <div class="space-stats" id="space-stats"></div>
 
         <div class="space-tabs" role="tablist">
@@ -356,6 +364,8 @@
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) { msg.textContent = data.error || 'Modification impossible.'; return; }
+      /* Les anciens jetons sont revoques : on garde le nouveau. */
+      if (data.accountToken && window.MSAccount.setAccountToken) window.MSAccount.setAccountToken(data.accountToken);
       f.reset();
       msg.style.color = '#86efac';
       msg.textContent = 'Mot de passe mis à jour.';
@@ -377,6 +387,7 @@
       }
       $('space-hello').textContent = a.firstName ? ('Bonjour ' + a.firstName) : 'Mon espace';
       $('space-sub').textContent = 'Membre depuis le ' + frDate(a.createdAt) + '.';
+      $('verify-banner').hidden = a.emailVerified !== false;
       renderStats();
       fillProfile();
       renderFavorites();
@@ -386,8 +397,27 @@
     function boot() {
       if (!window.MSAccount) { setTimeout(boot, 60); return; }
       selectTab((location.hash || '').replace('#', ''));
-      window.MSAccount.onChange(() => { $('space-anon').hidden = !!window.MSAccount.account; });
-      window.MSAccount.refresh().then(paint).catch(paint);
+      /* Repeint complet quand la session change (connexion, deconnexion,
+         e-mail confirme) : plus besoin de recharger la page. */
+      let paintedKey = null;
+      const sessionKey = () => {
+        const a = window.MSAccount.account;
+        return a ? a.id + ':' + (a.emailVerified === false ? '0' : '1') : '';
+      };
+      window.MSAccount.onChange(() => {
+        const key = sessionKey();
+        if (key === paintedKey) return;
+        paintedKey = key;
+        paint();
+      });
+      window.MSAccount.refresh().then(() => { paintedKey = sessionKey(); paint(); }).catch(paint);
+      $('verify-resend').addEventListener('click', async () => {
+        const btn = $('verify-resend');
+        btn.disabled = true;
+        const r = window.MSAccount.resendVerification ? await window.MSAccount.resendVerification() : { ok: false };
+        window.MSAccount.toast(r.ok ? 'E-mail de confirmation envoyé.' : 'Envoi impossible pour le moment. Réessayez plus tard.');
+        setTimeout(() => { btn.disabled = false; }, r.ok ? 30000 : 3000);
+      });
     }
     boot();
 

@@ -495,7 +495,8 @@
     renderSelectionPanels(kind);
 
     const previewPhoto = kind === 'print' ? printPhotos[0] : kind === 'calendar' ? calendarPhotos[0] : photo;
-    $('shop-index').textContent = variant(product);
+    /* Position dans le catalogue reel (le libelle de variante s'affichait ici). */
+    $('shop-index').textContent = `${String(index + 1).padStart(2, '0')} / ${String(products.length).padStart(2, '0')}`;
     const preview = $('shop-preview-image');
     preview.src = previewImage(previewPhoto);
     const crop = photoCrop(previewPhoto);

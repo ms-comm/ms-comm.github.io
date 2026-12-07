@@ -4,7 +4,7 @@ const {
   buildServicesAdminTree,
   createServiceDraft
 } = require('../assets/js/services-admin-ui.js');
-const adminUi = require('../photo-server/admin/js/services-admin-ui.js');
+const adminUi = require(require('./_backend-path').backend('admin/js/services-admin-ui.js'));
 
 const catalog = {
   categories: [

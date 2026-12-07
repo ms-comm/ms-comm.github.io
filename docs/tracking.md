@@ -24,8 +24,8 @@ par visiteur et globales, toutes cliquables / filtrables / rescalables. Rien n'e
   `MSTrack.vid`, `MSTrack.sid`. `data.photoId`/`data.albumId` deviennent des colonnes, le reste part dans `meta`.
   `account.js` appelle `identify()` dans `applySession()` et envoie l'en-tête `X-MS-Vid` sur tous ses appels
   API ; `register`/`login` écrivent l'événement serveur `signup`/`login` et `linkVisitorToAccount()` rattache
-  rétroactivement sessions et événements anonymes du même `vid`. Le lien est décidé sur le journal lui‑même, pas
-  sur la ligne visiteur (qui peut déjà porter l'`accountId`), sinon le passé resterait anonyme.
+  rétroactivement les sessions. Les événements passés héritent de l'`accountId` du visiteur à la lecture,
+  sans réécrire le journal append-only.
 - Pages instrumentées : `photos.html` (`view_change`, `album_view` avec `meta.count`, `photo_view` avec
   `meta.source` grid|nav, `search`, `filter`, `share`, `private_unlock`, `download_click`, `zip_start/done/fail`,
   `cart_add/remove`, `checkout_start`), `account.js` (`account_open` avec `meta.mode`/`reason`), `i18n.js`
@@ -65,9 +65,11 @@ transporte `X-MS-Vid` ou le cookie `ms_vid`, le `vid`.
 
 ## 2. Stockage — `photo-server/services/tracking.js`
 
-- `db/track-events.json` : journal append-only, cap 60 000 entrées / 180 jours (comme
-  `client-events`). Entrée : `{ id, ts, vid, sid, accountId, type, path, page, photoId, albumId,
-  meta, ip, ua, lang, ref, tz, screen, device:{type,os,browser} }`.
+- `db/track-events.json` : historique existant, conservé tel quel.
+- `db/track-events-YYYY-MM-DD.ndjson` : nouvelles entrées ajoutées sans réécrire tout l’historique.
+  La lecture combine les deux formats et garde au plus 60 000 entrées des 180 derniers jours.
+  Entrée : `{ id, ts, vid, sid, accountId, type, path, page, photoId, albumId, meta, ip, ua,
+  lang, ref, tz, screen, device:{type,os,browser} }`.
   L'IP brute est conservée (demande explicite), jamais exposée hors admin.
 - `db/track-sessions.json` : une entrée par `sid` : `{ sid, vid, accountId, startAt, lastAt,
   endAt, activeMs, durationMs, pageViews, photoViews, albumViews, downloads, pages:[path…],
@@ -77,7 +79,7 @@ transporte `X-MS-Vid` ou le cookie `ms_vid`, le `vid`.
   lastSessionAt, lastSessionDurationMs, pageViews, photoViews, albumViews, downloads, favorites,
   searches, lastPath }`.
 - `linkVisitorToAccount(vid, accountId)` : au login/register — le visiteur anonyme devient le
-  compte ; ses sessions et événements passés sont rattachés (`accountId` rempli rétroactivement).
+  compte ; sessions mises à jour, événements passés rattachés à la lecture via le visiteur.
 - `online` = `lastSeenAt` < 2 min.
 
 ## 3. API admin — `photo-server/routes/adminStats.js` (`/api/admin/stats`, requireAuth)

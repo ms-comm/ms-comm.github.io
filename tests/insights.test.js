@@ -62,7 +62,7 @@ writeDb('analytics-downloads', [
 writeDb('scan-jobs', []);
 writeDb('settings', {});
 
-const insights = require('../photo-server/services/insights');
+const insights = require(require('./_backend-path').backend('services/insights'));
 
 /* ── deltaPct ─────────────────────────────────────────────────────────── */
 assert.strictEqual(insights.deltaPct(30, 10), 200, 'delta +200%');
@@ -129,8 +129,10 @@ assert.strictEqual(ov.kpis.aov.value, 15);
 assert.strictEqual(ov.kpis.downloads.value, 3);
 assert.strictEqual(ov.kpis.visits.value, 3);
 assert.strictEqual(ov.kpis.uniqueVisitors.value, 2, 'ipA counted once');
-assert.strictEqual(ov.series.revenue.length, 30, 'one point per day');
-assert.strictEqual(ov.series.traffic.length, 30);
+/* 30 days back from "now" starts mid-day, so the partial first calendar day
+   gets its own bucket: 30 or 31 daily points depending on the clock. */
+assert.ok([30, 31].includes(ov.series.revenue.length), 'one point per day');
+assert.strictEqual(ov.series.traffic.length, ov.series.revenue.length);
 assert.strictEqual(ov.series.hourly.length, 24);
 assert.strictEqual(ov.series.photoGrowth.length, 12);
 assert.strictEqual(
@@ -140,7 +142,7 @@ assert.strictEqual(
 /* 12m range must switch to monthly buckets, not 365 daily points. */
 const year = insights.getOverview('12m');
 assert.strictEqual(year.granularity, 'month');
-assert.strictEqual(year.series.revenue.length, 12);
+assert.ok([12, 13].includes(year.series.revenue.length), 'monthly buckets (partial first month counts)');
 
 /* Unknown range falls back to 30d instead of throwing. */
 assert.strictEqual(insights.getOverview('bogus').range, '30d');

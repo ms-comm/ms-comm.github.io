@@ -9,7 +9,7 @@ function optionalRequire(path) {
   }
 }
 
-const serverPolicy = optionalRequire('../photo-server/services/albumAccess.js');
+const serverPolicy = optionalRequire(require('./_backend-path').backend('services/albumAccess.js'));
 const browserPolicy = optionalRequire('../assets/js/album-access.js');
 
 assert.strictEqual(typeof serverPolicy.isCodeProtectedAlbum, 'function');
@@ -77,7 +77,10 @@ assert.deepStrictEqual(transitionPhotos.remotePhotos.map(photo => photo.id), ['a
 assert.deepStrictEqual(transitionPhotos.activePhotos.map(photo => photo.id), ['active']);
 
 const bothCopies = { flickrOriginalId: 'original-id', flickrWatermarkId: 'watermark-id' };
-const originalOnly = { flickrOriginalId: 'original-id', flickrWatermarkId: null };
+/* downloadType 'free' = a clean original without Flickr watermark copy. A paid
+   or private photo with no watermark id is a watermark-only upload (its single
+   Flickr copy IS stamped), see isWatermarkOnlyPhoto. */
+const originalOnly = { flickrOriginalId: 'original-id', flickrWatermarkId: null, downloadType: 'free' };
 assert.strictEqual(serverPolicy.selectFlickrPhotoId(bothCopies, 'original', false), 'original-id');
 assert.strictEqual(serverPolicy.selectFlickrPhotoId(bothCopies, 'watermark', true), 'watermark-id');
 assert.strictEqual(serverPolicy.selectFlickrPhotoId(originalOnly, 'watermark', true), null);

@@ -69,7 +69,7 @@ writeDb('client-events', [
 writeDb('scan-jobs', []);
 writeDb('settings', {});
 
-const insights = require('../photo-server/services/insights');
+const insights = require(require('./_backend-path').backend('services/insights'));
 
 /* ── The pre-signup order lands on the account, not on a separate guest ── */
 const all = insights.buildClients();

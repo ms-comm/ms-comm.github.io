@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { shouldAbortArchive } = require('../photo-server/services/zipDownloadPolicy');
+const { shouldAbortArchive } = require(require('./_backend-path').backend('services/zipDownloadPolicy'));
 
 assert.strictEqual(shouldAbortArchive({ requestAborted: false, responseFinished: false, archiveFinalizing: true }), false);
 assert.strictEqual(shouldAbortArchive({ requestAborted: true, responseFinished: false, archiveFinalizing: true }), false);

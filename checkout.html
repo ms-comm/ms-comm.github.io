@@ -20,12 +20,12 @@
   <link rel="icon" type="image/png" href="assets/data/logo_white-removebg.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/style.css?v=20260923a" />
-  <link rel="stylesheet" href="assets/css/account.css?v=20260923a" />
-  <script src="assets/js/main.js?v=20260923a" defer></script>
-  <script src="assets/js/i18n.js?v=20260923a" defer></script>
-  <script src="assets/js/account.js?v=20260923a" defer></script>
-  <script src="assets/js/track.js" defer></script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261207a" />
+  <link rel="stylesheet" href="assets/css/account.css?v=20261207a" />
+  <script src="assets/js/main.js?v=20261207a" defer></script>
+  <script src="assets/js/i18n.js?v=20261207a" defer></script>
+  <script src="assets/js/account.js?v=20261207a" defer></script>
+  <script src="assets/js/track.js?v=20261207a" defer></script>
   <script src="https://js.stripe.com/v3/"></script>
   <style>
 :root { --gold:#c69b00; --gold-2:#ffd25a; --bg:#0a0a0a; --bg-card:#141414; --border:rgba(255,255,255,0.08); --muted:rgba(255,255,255,0.5); --green:#22c55e; --red:#ef4444; }
@@ -302,6 +302,30 @@ function checkoutContact() {
   };
 }
 
+/* Le serveur rattache la commande au compte via le Bearer : on l'envoie
+   quand le visiteur est connecte (jeton pose par account.js). */
+function checkoutHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  let token = '';
+  try { token = localStorage.getItem('mscomm_account_token') || ''; } catch (_) {}
+  if (token && window.MSAccount && window.MSAccount.isSignedIn && window.MSAccount.isSignedIn()) headers.Authorization = 'Bearer ' + token;
+  return headers;
+}
+
+/* E-mail deja rempli (compte connecte) : le formulaire de carte s'affiche
+   sans attendre un blur qui n'arrivera jamais. */
+function maybeAutoMountStripe() {
+  try {
+    if (!stripe || !pubSettings || pubSettings.paymentDebugMode || !pubSettings.stripeEnabled) return;
+    if (new URLSearchParams(window.location.search).get('payment_intent_client_secret')) return;
+    const email = document.getElementById('f-email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    mountStripePayment(email).catch(err => {
+      document.getElementById('pay-error').textContent = 'Initialisation du paiement échouée : ' + err.message;
+    });
+  } catch (_) { /* paiement pas encore initialise : initPayment rappellera */ }
+}
+
 function renderCheckoutBuyer(account, counts) {
   const buyer = document.getElementById('checkout-buyer');
   if (!buyer || !account) { if (buyer) buyer.hidden = true; return; }
@@ -323,6 +347,7 @@ function syncCheckoutAccount(account, counts) {
     document.getElementById('f-email').value = account.email || '';
   }
   renderCheckoutBuyer(account, counts);
+  maybeAutoMountStripe();
 }
 
 function bindCheckoutAccount() {
@@ -428,6 +453,7 @@ async function initPayment() {
   resumePendingPayment().catch(err => {
     document.getElementById('pay-error').textContent = 'Reprise du paiement échouée : ' + err.message;
   });
+  maybeAutoMountStripe();
 
 }
 
@@ -451,7 +477,7 @@ async function mountStripePayment(email) {
   paymentIntentPromise = (async () => {
     const contact = checkoutContact();
     const resp = await fetch(`${API}/api/orders/create-payment-intent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: checkoutHeaders(),
       body: JSON.stringify({
         customer: contact,
         cart:          data.cart,
@@ -535,7 +561,7 @@ document.getElementById('pay-btn').addEventListener('click', async () => {
 /* Debug flow: create an order without Stripe, get tokens immediately. */
 async function submitDebugOrder(email) {
   const resp = await fetch(`${API}/api/orders`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: checkoutHeaders(),
     body: JSON.stringify(buildCustomerPayload(email))
   });
   const result = await resp.json();
@@ -569,7 +595,7 @@ async function submitStripePayment(email) {
 
   /* Finalize server-side — retrieve the download tokens */
   const resp = await fetch(`${API}/api/orders/confirm`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: checkoutHeaders(),
     body: JSON.stringify({ orderId: currentOrderId })
   });
   const result = await resp.json();
@@ -601,7 +627,7 @@ async function resumePendingPayment() {
   }
 
   const resp = await fetch(`${API}/api/orders/confirm`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: checkoutHeaders(),
     body: JSON.stringify({ orderId: pending.orderId })
   });
   const result = await resp.json();
