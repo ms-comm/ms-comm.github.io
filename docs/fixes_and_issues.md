@@ -7,6 +7,12 @@
 
 ## Applied Fixes
 
+### [FIXED] 2026-12-08 — Album cover zoom
+- Admin cover framing editor: new Zoom row (−/+ buttons, slider 100–400%), mouse wheel / pinch = zoom, Shift+wheel = pan, keys `+`/`-`. Drag pan scaled by zoom.
+- `coverPosition` now `{x, y, zoom}` (`normalizeCoverPosition` clamps zoom 1–4, default 1). Old albums without zoom = 1.
+- Rendered as `transform:scale(var(--cover-zoom))` + `transform-origin` = focal point: admin cards/thumbs/detail (`adminCoverStyle`) and public `photos.html` (`coverStyleCss`).
+- Admin asset versions bumped (`?v=20261208-coverzoom`). Tested locally: save persists zoom.
+
 ### [FIXED] 2026-12-07 — Backend audit (security, data paths, stability)
 - **Purchase token**: `downloadGate` only accepts `?token=` if it belongs to an order for that photo (`db.validateDownloadToken`). Before, any `?token=x` skipped the account requirement on every download route (album ZIP included).
 - **Orders**: `GET /api/orders/:id` requires `?token=<orderDownloadToken>` or the owning account; orders take the account from session OR `Bearer` token.
@@ -130,6 +136,7 @@ The worker now logs `photo N / total` and waits 3 seconds between successful Fli
 
 - Welcome e-mail template = e-mail confirmation message (subject « — confirmez votre adresse e-mail », CTA « Confirmer mon adresse e-mail », 7-day notice). `emailManager.ensureDefaults` migrates the stock system template once; admin-edited bodies are left untouched.
 - Duplicate detection tightened: a copy = same filename + exact byte size (`sourceSize`, else R2 `r2Bytes`, + `takenAt`). Name + dimensions alone wrongly matched distinct player-named photos ("Louis HUA.jpg" ×18, same camera size); dimension fallback removed from dedupe, upload skip and queue pre-check. Prod: album « Pro A Messieurs 30/09/26 » 484 → 474 (10 true copies to trash).
+- Dedupe also flags interrupted-upload rows (R2 status not `ready`) when a finished row with the same name + dimensions exists in the album. Permanent purge now removes face `appearances` of purged photos and recomputes person counts (10 dead appearances found in prod 2026-12-08).
 
 ## Known Limitations
 
