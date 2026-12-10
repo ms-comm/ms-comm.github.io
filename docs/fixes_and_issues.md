@@ -7,6 +7,11 @@
 
 ## Applied Fixes
 
+### [FIXED] 2026-12-10 — Broken thumbnails in admin client sheet (R2 photos)
+- `services/insights.js` built thumbs from Flickr/local preview only; R2 photos have neither, so downloads, favorites, orders and creations showed broken images. Now uses the shared `stats.thumbOf` (R2 → Flickr → local).
+- Same fallback bug fixed in `routes/adminFaces.js` and public `/persons` routes (`photoToPublic().previewUrl`).
+- Rule: never build a photo URL from `flickrWatermarkUrl || /storage/previews` directly.
+
 ### [FIXED] 2026-12-08 — Album cover zoom
 - Admin cover framing editor: new Zoom row (−/+ buttons, slider 100–400%), mouse wheel / pinch = zoom, Shift+wheel = pan, keys `+`/`-`. Drag pan scaled by zoom.
 - `coverPosition` now `{x, y, zoom}` (`normalizeCoverPosition` clamps zoom 1–4, default 1). Old albums without zoom = 1.
