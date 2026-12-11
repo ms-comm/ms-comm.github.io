@@ -7,6 +7,20 @@
 
 ## Applied Fixes
 
+### [FIXED, DEPLOYED 2026-12-11] 2026-12-10 — CRITICAL: server filesystem publicly downloadable
+- `server.js` served `path.join(__dirname, '..')` statically "for local dev", in production too. In the image the app is `/app`, so `..` is `/`: `/data/db/settings.json`, `accounts.json`, `orders.json` answered 200 to anyone. Present since at least 2026-09-05.
+- Now dev only, and limited to the sibling `frontend/` folder. Production serves no site files (GitHub Pages does).
+- Every secret stored in `settings.json` must be considered leaked and rotated (admin password, SMTP, GitHub, Flickr, Gelato, worker token, Stripe values saved there), as well as order download tokens and album codes.
+- Rule: never mount `express.static` on a parent directory.
+- Verified after deploy: `/data/db/*.json`, `/app/server.js`, `/etc/hostname` → 404; `/healthz`, `/admin/`, public API → 200.
+- Same review: `npm audit fix` (express/proxy-addr/qs, multer, nodemailer, sharp) clears the critical + high advisories; 4 moderate left (`glob` via `archiver`, needs a major bump). Tests 4/4. Git history matches for `sk_live_`/`whsec_` are placeholders, not secrets.
+
+### [FIXED] 2026-12-10 — Admin Emails page + e-mail logo
+- Template list: titles were black on black and centred (`<button>` defaults); now `color:var(--text)`, left-aligned.
+- Preview uses the real mail shell (`GET /api/admin/emails/layout` → `emailManager.BASE`) instead of bare HTML. CSP `imgSrc` allows `https://ms-comm.github.io` for the logo.
+- Filter gains Album partagé, Bienvenue, Personnalisé; sidebar badge shows 0 instead of an empty pill.
+- All e-mails used `logo_white-removebg.png` (black letters, for white backgrounds) on a dark shell. Now `logo_black-removebg.png`: file names give the BACKGROUND colour.
+
 ### [FIXED] 2026-12-10 — Broken thumbnails in admin client sheet (R2 photos)
 - `services/insights.js` built thumbs from Flickr/local preview only; R2 photos have neither, so downloads, favorites, orders and creations showed broken images. Now uses the shared `stats.thumbOf` (R2 → Flickr → local).
 - Same fallback bug fixed in `routes/adminFaces.js` and public `/persons` routes (`photoToPublic().previewUrl`).
